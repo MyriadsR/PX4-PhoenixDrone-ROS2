@@ -1,0 +1,87 @@
+{
+  "upright": {
+    "dorsal_foot": {
+      "count": 2093,
+      "first_s": 0.016,
+      "last_s": 4.2
+    },
+    "ventral_foot": {
+      "count": 2093,
+      "first_s": 0.016,
+      "last_s": 4.2
+    }
+  },
+  "right_tip": {
+    "cad_13": {
+      "count": 268,
+      "first_s": 0.056,
+      "last_s": 0.67
+    },
+    "cad_03": {
+      "count": 109,
+      "first_s": 0.672,
+      "last_s": 0.914
+    },
+    "rotor_right_collision": {
+      "count": 1628,
+      "first_s": 0.914,
+      "last_s": 4.2
+    },
+    "rotor_left_collision": {
+      "count": 1568,
+      "first_s": 1.066,
+      "last_s": 4.2
+    },
+    "ventral_foot": {
+      "count": 1554,
+      "first_s": 1.094,
+      "last_s": 4.2
+    }
+  },
+  "left_tip": {
+    "cad_12": {
+      "count": 279,
+      "first_s": 0.052000000000000005,
+      "last_s": 0.678
+    },
+    "cad_03": {
+      "count": 109,
+      "first_s": 0.68,
+      "last_s": 0.926
+    },
+    "rotor_left_collision": {
+      "count": 1619,
+      "first_s": 0.926,
+      "last_s": 4.2
+    },
+    "rotor_right_collision": {
+      "count": 1564,
+      "first_s": 1.07,
+      "last_s": 4.2
+    },
+    "ventral_support": {
+      "count": 1556,
+      "first_s": 1.09,
+      "last_s": 4.2
+    },
+    "ventral_foot": {
+      "count": 1556,
+      "first_s": 1.09,
+      "last_s": 4.2
+    }
+  },
+  "nose": {
+    "cad_03": {
+      "count": 2046,
+      "first_s": 0.062000000000000006,
+      "last_s": 4.2
+    }
+  },
+  "standing": {
+    "last_s": 4.194,
+    "max_tilt_deg": 8.268867421188028e-08,
+    "max_abs_z_m": 8.172490867014437e-06
+  },
+  "camera": true,
+  "collision_preview": true
+}

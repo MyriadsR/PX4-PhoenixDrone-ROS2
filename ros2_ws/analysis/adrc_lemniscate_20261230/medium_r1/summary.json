@@ -1,0 +1,60 @@
+{
+  "run": "medium_r1",
+  "outcome": "complete",
+  "speed_mps": 3.0,
+  "laps": 3,
+  "track_duration_s": 42.0,
+  "lap_time_s": 14.0,
+  "heading_fixed": false,
+  "inner_hz": 399.6425557933395,
+  "outer_hz": 99.91060744663957,
+  "max_inner_interval_ms": 7.983844,
+  "truth_hz": 55.55699083073651,
+  "max_truth_interval_s": 0.02584653200028697,
+  "real_time_factor": 0.9992638016456774,
+  "reference_hz": 100.0005506697006,
+  "position_rmse_m": 0.46428717010418635,
+  "horizontal_rmse_m": 0.4622162654546504,
+  "horizontal_mean_m": 0.43214944628728885,
+  "horizontal_max_m": 0.6744222497770478,
+  "horizontal_p95_m": 0.6300159322093312,
+  "path_distance_rmse_m": 0.16123501277599653,
+  "path_distance_max_m": 0.29004248713513947,
+  "vertical_rmse_m": 0.04380297104660681,
+  "height_min_m": 9.904522003828074,
+  "height_max_m": 10.076996103207787,
+  "crossing_horizontal_m": [
+    0.44614961814082277,
+    0.500193315988923,
+    0.5213441743042754,
+    0.5092603651621712,
+    0.44682059806483354,
+    0.40690680192838374
+  ],
+  "tip_horizontal_m": [
+    0.628438331331309,
+    0.445203943697166,
+    0.4348121610442042,
+    0.48105388916175096,
+    0.43328685022692554,
+    0.4464551110005031
+  ],
+  "peak_tilt_deg": 24.551410157141877,
+  "motor_saturation_pct": 0.0,
+  "flap_saturation_pct": 0.0,
+  "peak_ref_acceleration_mps2": 3.3712168555184414,
+  "debug_horizontal_rmse_m": 0.18501499872938498,
+  "estimator_horizontal_discrepancy_rmse_m": 0.35626429339911503,
+  "failsafe_during_track": false,
+  "first_failsafe_after_arming_s": null,
+  "offboard_throughout_track": true,
+  "lag_fit": {
+    "seconds": 0.13,
+    "shifted_rmse_m": 0.2538413441123905
+  },
+  "per_lap_rmse_m": [
+    0.47913210937673556,
+    0.4758575266590023,
+    0.43002751567627423
+  ]
+}

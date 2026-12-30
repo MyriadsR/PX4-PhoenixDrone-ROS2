@@ -1,0 +1,23 @@
+{
+  "label": "medium_r1",
+  "speed": 3.0,
+  "laps": 3,
+  "gui": true,
+  "fixed": false,
+  "seed": 52212,
+  "reference_hz": 100.0,
+  "model": "/home/zr/PX4-PhoenixDrone-ROS2/Tools/simulation/gz/models/phoenixdrone_alpha/model.tailsitter.sdf",
+  "rootfs": "/home/zr/PX4-PhoenixDrone-ROS2/build/px4_sitl_default/rootfs/adrc-baro-usygdts1",
+  "sim_pid": 54184,
+  "launch_pid": 54179,
+  "partition": "figure8_sitl_medium_r1",
+  "track_start_s": 19.0,
+  "track_end_s": 61.0,
+  "center_ned": [
+    -7.689604506185298,
+    1.2692784834760151,
+    -10.0
+  ],
+  "inner": 400,
+  "outer": 100
+}

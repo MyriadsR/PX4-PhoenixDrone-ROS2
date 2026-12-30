@@ -1,0 +1,40 @@
+{
+  "discovery_s": 3.093,
+  "duration_s": 10.0,
+  "timeout_s": 0.1,
+  "ideal_tick_replay": {
+    "vehicle_attitude": {
+      "loop_hz": 400.0,
+      "received_hz": 250.0,
+      "distinct_sample_hz": 250.0,
+      "max_arrival_gap_ms": 6.041,
+      "p99_age_since_receipt_ms": 4.129,
+      "estimated_repeat_pct": 37.509,
+      "missing_or_stale_ticks": 0,
+      "zero_sample_stamps": 0,
+      "backwards_sample_stamps": 0
+    },
+    "vehicle_angular_velocity": {
+      "loop_hz": 400.0,
+      "received_hz": 250.0,
+      "distinct_sample_hz": 250.0,
+      "max_arrival_gap_ms": 5.74,
+      "p99_age_since_receipt_ms": 4.086,
+      "estimated_repeat_pct": 37.509,
+      "missing_or_stale_ticks": 0,
+      "zero_sample_stamps": 0,
+      "backwards_sample_stamps": 0
+    },
+    "vehicle_local_position": {
+      "loop_hz": 100.0,
+      "received_hz": 100.0,
+      "distinct_sample_hz": 100.0,
+      "max_arrival_gap_ms": 12.573,
+      "p99_age_since_receipt_ms": 10.521,
+      "estimated_repeat_pct": 25.125,
+      "missing_or_stale_ticks": 0,
+      "zero_sample_stamps": 0,
+      "backwards_sample_stamps": 0
+    }
+  }
+}

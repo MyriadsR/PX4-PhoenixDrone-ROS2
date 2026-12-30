@@ -1,0 +1,40 @@
+[
+  {
+    "suite": "multirate",
+    "case": "100/200",
+    "rate_hz": 200,
+    "outer_hz": 100,
+    "controller": "adrc",
+    "status": "ok",
+    "rmse_m": 0.18003315187794244,
+    "max_horizontal_m": 0.4344477584089246,
+    "peak_tilt_deg": 39.67797126825688,
+    "phys_flap_rate_rms_deg_s": 111.87111431795968,
+    "phys_rotor_rate_rms_rad_s2": 1248.6596909776088,
+    "flap_sat_pct": 0.20824656393169513,
+    "motor_sat_pct": 0.0,
+    "ticks": 2401,
+    "max_command_difference": 1.7053025658242404e-12,
+    "pwm_hz": 50.0,
+    "vs_saved_rmse_m": 2.1527682414479443e-10
+  },
+  {
+    "suite": "multirate",
+    "case": "100/400",
+    "rate_hz": 400,
+    "outer_hz": 100,
+    "controller": "adrc",
+    "status": "ok",
+    "rmse_m": 0.18065763473836657,
+    "max_horizontal_m": 0.4360320470723166,
+    "peak_tilt_deg": 39.27709299293232,
+    "phys_flap_rate_rms_deg_s": 114.77428772703573,
+    "phys_rotor_rate_rms_rad_s2": 2045.3658036913969,
+    "flap_sat_pct": 0.166631951676734,
+    "motor_sat_pct": 0.0,
+    "ticks": 4801,
+    "max_command_difference": 1.0231815394945443e-12,
+    "pwm_hz": 50.0,
+    "vs_saved_rmse_m": 9.68829322323117e-10
+  }
+]

@@ -1,0 +1,8 @@
+__pycache__/
+*/samples.npz
+*/flight.ulg
+*/ros_logs/
+gui_logs/
+pilot/
+contact_trial.log
+plugin_build.log
