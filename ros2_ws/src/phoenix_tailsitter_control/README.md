@@ -5,6 +5,173 @@ alpha-theory 并行路径。原 `PhoenixAero`、`phoenixdrone` 和
 `tailsitter_controller` 均保留；新路径使用 `TailsitterAlphaAero`、
 `phoenixdrone_alpha` 和 `alpha_tailsitter_controller`，用于 A/B 对比和后续参数辨识。
 
+## 串级 ADRC 与 4023 机体参数
+
+独立入口 `adrc_tailsitter_controller` 复用 `phoenixdrone_alpha` 模型和 PX4 通道映射。
+原有两个 INDI 入口和启动命令保持不变。一次只启动一套控制器，避免同时写入执行器。
+本节覆盖 SITL 低速起飞、悬停和位置跟踪。起飞和悬停已在 Gazebo 中测试，尚未实飞。
+
+### 机体与控制器选择
+
+当前 4023 使用 `Tailsitter-control` 的 `ADRC` 分支（`b8958b9`）。模型与执行器参数
+在 `config.py` 的 `TailsitterConfig`，ADRC 带宽在 `adrc_control.py` 的 `ADRCConfig`。
+运行时无需额外检出源项目。旧的 `PhoenixHoverConfig` 继续用于 4022 和对照组。
+
+| 独立起飞入口 | 机体与控制器 | 整机质量 | 桨轴间距 | 电机上限 | 舵角范围 | 外环 / 内环 |
+|---|---|---:|---:|---:|---:|---:|
+| `airframe:=tailsitter`（默认） | `model.tailsitter.sdf` 与新版 ADRC | 1.257 kg | 346 mm | 1885 rad/s | ±0.65 rad | 100 / 400 Hz |
+| `airframe:=legacy` | `model.catia.sdf` 与原版 ADRC | 标称 0.700 kg | 390 mm | 2500 rad/s | ±1 rad | 100 / 200 Hz |
+
+新机体沿用 CATIA 7×5 的五个 DAE，碰撞体、惯量、力臂和通道量程一起切换。
+整机 TS 惯量矩阵为 `[[0.02741,0,0.00025],[0,0.01182,0],[0.00025,0,0.03886]]` kg·m²。
+电机时间常数 0.04 s，舵机时间常数 0.03 s，舵速上限 7.21 rad/s。
+旋翼、舵面和空速计质量已从机身中扣除，详见
+[模型说明](../../../Tools/simulation/gz/models/phoenixdrone_alpha/README.md)。
+
+### 控制律和分配
+
+外环用二阶速度 LESO 估计 NED 扰动加速度，内环用 SO(3) 姿态误差和二阶角速度
+LESO 估计 TS 扰动力矩。悬停映射限制倾角为 45°，最小向上力为 1.5 N。
+分配器在每台电机至少 0.5 N 的约束下优先保证差动推力，再调整总推力。
+舵面优先满足俯仰力矩，其次满足滚转力矩。
+
+两个观测器使用限幅后的名义输入。每个内环周期用实测姿态投影分配推力，
+外环按实际持续时间对这些加速度加权平均。内环用 Alpha 模型从分配转速和舵角计算力矩。
+无需 Gazebo 关节反馈。
+过渡、巡航的平坦性反解和前馈不在此路径中。
+
+**外环 100 Hz** 更新位置控制与速度 LESO。**内环 400 Hz** 更新姿态控制、
+角速度 LESO、控制分配与执行器输出。接管首拍立即计算外环，随后每 4 拍更新一次。
+中间 3 拍保持期望姿态和总推力。两个观测器按单调时钟测得的实际步长进行 RK4 积分。
+仅验证频率影响时可给新机加 `attitude_rate_hz:=200`，外环与传感器设置保持原值。
+`legacy` 固定内环 200 Hz。普通入口 `tailsitter_adrc_sitl.launch.py` 还允许
+`position_rate_hz` 取内环频率的整数分频。
+
+新版 ADRC 的 SITL 启动入口单独开启 `PX4_SITL_FAST_ATTITUDE=1`。
+模拟 IMU 积分和角速度上限设为 500 Hz，姿态、角速度 DDS 转发间隔为 2 ms，
+本地位置为 10 ms。仿真物理步长为 2 ms。控制使用最新可用的异步反馈。
+400 Hz 定时器并不保证每拍都有新反馈。当前工程的非 SITL 目标与旧配置仍使用
+4 ms 姿态和角速度转发间隔，单话题名义上限约 250 Hz。
+
+| 设计带宽（rad/s） | 新版 ADRC | 原版 ADRC |
+|---|---|---|
+| 位置控制（N、E、D） | 1.85、2.35、2.5 | 2.3、2.8、2.5 |
+| 速度 LESO（N、E、D） | 11.1、14.1、15.0 | 13.8、16.8、15.0 |
+| 姿态控制（TS x、y、z） | 6.0、6.1、10.2 | 9.0、9.0、9.0 |
+| 角速度 LESO（TS x、y、z） | 15.3、15.555、26.01 | 24.75、24.75、24.75 |
+
+### 只读反馈测频
+
+在已连接 PX4 的 ROS 2 环境中，以下命令只订阅姿态、角速度和本地位置。
+工具不会切换模式、解锁、发送 Offboard 心跳或写入执行器。可单独用于台架测频。
+
+```bash
+ros2 run phoenix_tailsitter_control adrc_feedback_check --ros-args -p duration_s:=30.0
+```
+
+工具等待三个话题到齐，预热 1 秒后计时，使用与 ADRC 相同的订阅 QoS。
+`received_hz` 和 `distinct_sample_hz` 分别统计接收频率和去重后的采样频率。
+`max_arrival_gap_ms` 为最长接收间隔。`estimated_repeat_pct` 按理想的 400/100 Hz
+定时器回放接收序列，估计重复采样占比。`p99_age_since_receipt_ms` 只包括本机
+收到消息后的等待时间。工具无法测量传感器到执行器的全链路延迟，也不评估可飞性。
+实机仍需单独验证时间同步、计算负载、通信和输出通道。仿真专用的 EKF 与解锁设置不随工具下发。
+
+### ROS 2 和 Alpha SITL
+
+构建后可用下面的命令启动 ADRC。默认关闭输出，不发送 Offboard 心跳或执行器指令。
+
+```bash
+cd /home/zr/PX4-PhoenixDrone-ROS2/ros2_ws
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select px4_msgs phoenix_tailsitter_control --symlink-install
+source install/setup.bash
+ros2 launch phoenix_tailsitter_control tailsitter_adrc_sitl.launch.py
+```
+
+该 launch 复用 Alpha SITL 的 PX4、Gazebo 和 XRCE Agent，关闭原 INDI 节点和关节桥。
+启动时可选以下一种参考源。
+
+- `setpoint_source:=trajectory` 为默认值。通过 `/fmu/in/trajectory_setpoint`
+  持续发送 `px4_msgs/msg/TrajectorySetpoint`，提供完整 NED 位置（米，向上为负 D）。
+  速度和加速度为 NaN 时按零处理。航向为 NaN 时保持上次参考，首次使用接管时的航向。
+  该接口兼容现有位置任务的参考消息，暂不使用 jerk 和 yawspeed 前馈。
+- `setpoint_source:=takeoff` 用于地面起飞。接管时锁定水平位置和航向，
+  按五次多项式上升 `takeoff_height_m:=1.0` 米，耗时 `takeoff_duration_s:=5.0` 秒，
+  随后定点悬停。每次重新接管都以当时位置为起点。节点不负责降落、切模式或解锁。
+
+仅在 `output_enabled:=true` 且状态和参考有效时预发 `direct_actuator` 心跳。
+PX4 确认解锁、Offboard 且机载控制分配已关闭后，节点才初始化观测器并发布
+`/fmu/in/actuator_motors`、`/fmu/in/actuator_servos` 和着陆检测所需的
+`/fmu/in/vehicle_thrust_setpoint`。状态、模式、外部参考的接收超时分别为
+0.10、1.50、0.50 秒。接管后出现超时或无效输入会停止发指令和心跳，
+由 PX4 按 Offboard 丢失配置处理。恢复前需退出 Offboard 或解除武装。
+
+接管后可记录 `/phoenix_tailsitter/adrc_debug`（`Float64MultiArray`，从 0 开始）。
+
+| 索引 | 量 |
+|---|---|
+| 0–2、3–5 | NED 扰动加速度（m/s²）、TS 扰动力矩（N·m） |
+| 6–8、9–11 | 分配后名义 NED 加速度（m/s²）、TS 力矩（N·m） |
+| 12、13 | 电机、舵面饱和标志 |
+| 14、15–17 | 请求总推力（N）、请求 TS 力矩（N·m） |
+| 18–19、20–21 | 左右电机分配推力（N）、左右舵角（rad） |
+| 22–24、25 | NED 参考位置减实测位置（m）、内环实际积分步长（s） |
+| 26 | 外环积分步长（s），保持上次指令的周期为 0 |
+| 27、28 | 本次读取的姿态、本地位置的 PX4 采样时间戳（µs），分析外环时只取索引 26 大于 0 的周期 |
+| 29 | 本次使用的角速度采样时间戳（µs），相邻周期相同表示复用样本 |
+| 30–32 | 姿态、角速度、本地位置从本机接收到本周期开始的间隔（s，单调时钟） |
+| 33 | 本次回调从开始到发布完执行器指令并进入调试输出的耗时（s），不含下行通信和执行器响应 |
+
+### Gazebo 独立起飞与悬停对比
+
+`tailsitter_adrc_takeoff.launch.py` 在 `stars_ts` 中运行 PhoenixDrone Alpha（4023）。
+`airframe` 选择成套的模型和控制参数，`profile` 独立选择参考与高度估计。各组均在接管时锁定位置与航向，5 秒升高 1 米，随后悬停。
+原有 `tailsitter_adrc_sitl.launch.py` 和 INDI 入口保持原用法。
+
+| profile | 起飞参考 | EKF2_HGT_REF | EKF2_BARO_NOISE |
+|---|---|---|---|
+| `baseline`（默认） | 原五次曲线 | 1（GPS） | 3.5 m |
+| `baro` | 五次曲线叠加短时抬升 | 0（气压计） | 0.1 m |
+
+对 0 到 5 秒的上升段，新参考在原高度上增加
+`1.5 t² exp(-t/0.32) (1-t/5)⁴` 米，速度和加速度由解析求导得到。
+起点增加 3 m/s² 向上加速度，5 秒时附加位移、速度和加速度都归零。
+这组气压计配置仅用于当前 Gazebo 环境，两项参数应成对切换。
+
+首次使用时，先在工程根目录构建 PX4 和插件，再按上文构建和加载 ROS 2 工作区。
+以下示例假定本机已有 Micro XRCE-DDS Agent，且没有其他 PX4 或 Agent 实例运行。
+
+```bash
+cd /home/zr/PX4-PhoenixDrone-ROS2
+make px4_sitl_default
+cmake --build build/px4_sitl_default --target px4_gz_plugins
+cd ros2_ws
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select px4_msgs phoenix_tailsitter_control --symlink-install
+source install/setup.bash
+ros2 launch phoenix_tailsitter_control tailsitter_adrc_takeoff.launch.py \
+  airframe:=tailsitter profile:=baro headless:=false output_enabled:=true seed:=52212
+```
+
+默认 `headless:=true`、`output_enabled:=false`。启用输出后节点会预发心跳，
+启动入口本身不会解锁。仅在本机仿真就绪、状态有效且心跳稳定后，在另一个终端对
+本次本机 SITL 实例执行以下命令。
+
+```bash
+cd /home/zr/PX4-PhoenixDrone-ROS2/build/px4_sitl_default/bin
+./px4-commander mode offboard
+./px4-commander arm
+```
+
+在启动终端按 Ctrl+C 结束仿真，等所有进程退出后，将启动命令中的
+`profile:=baro` 改为 `profile:=baseline`，保留相同的 `seed`，再重复接管步骤。
+交互启动不限制悬停时长。每轮从 PX4 默认参数文件复制一份独立参数，在 EKF2
+启动前应用该组配置。控制台会输出实际工作目录
+`build/px4_sitl_default/rootfs/adrc-<profile>-*`，该目录保留本轮参数和 ULog。
+比较原机体时保留 `profile:=baro` 并改用 `airframe:=legacy`。
+每轮通过独立目录锁定匹配的 SDF，不会改动共享的 `model.sdf` 链接或默认 BSON。
+[本次对照数据和复现步骤](../../analysis/tailsitter_migration_20261230/README.md)包含实际接触、闭环频率和真值误差。
+
 ## 坐标系唯一约定
 
 控制器内部始终使用 Tailsitter-control 机体系：
@@ -225,7 +392,7 @@ Eq.43 和 Eq.46：
 - `MulticopterMotorModel` 只保留电机转速动态，其力和力矩系数置零，避免重复施力；
 - Gazebo 插件内的舵面采用一阶动态和角速度限制；
 - Python 控制模型与 Gazebo 插件采用同一组公式，控制分配随当前机体系速度变化；
-- 线加速度、角速度、执行器反馈使用 15 Hz 二阶低通，舵面额外使用 1 Hz 二阶高通；
+- 新版 Alpha INDI 的线加速度、角速度、执行器反馈使用 11 Hz 二阶低通，舵面额外使用 1 Hz 二阶高通；
 - 轨迹模式使用完整微分平坦性姿态/推力解算及 jerk/yawspeed 角速度前馈。
 
 构建和默认零输出启动命令为：
@@ -238,6 +405,12 @@ source install/setup.bash
 ros2 launch phoenix_tailsitter_control tailsitter_alpha_sitl.launch.py \
   output_enabled:=false
 ```
+
+新版 Alpha INDI 姿态比例增益为 `[64,45,54.88]`，角速度增益为 `[16,13.5,9.8]`，
+位置增益为 `[4,2,3]`，速度增益为 `[3,1.5,2]`，使用源工程的 500 Hz 定时器。
+共用的 `attitude_step_test` 默认按 4022 计算推力比例，在新版 Alpha 上须明确指定
+`-p airframe:=tailsitter`。对旧录包运行 `estimate_actuator_response.py` 或
+复算旧轨迹名义动力学时使用 `--airframe legacy`。
 
 辨识参数的控制端默认值集中在 `config.py` 的
 `alpha_identification_defaults`，仿真端对应值位于
@@ -301,7 +474,7 @@ NaN 加速度的起飞/降落准备使用原低速参数；有限静止轨迹使
 运动权重目标、已应用权重、是否启用运动调度、是否启用世界系模型力滤波、
 是否启用角速度前馈坐标转换。完整回归还记录 `timing_debug`、原始角速度、
 `actuator_feedback_debug` 和原始关节反馈。五个开关可独立设为 `false`，用于
-控制变量对照；alpha 路径力/加速度滤波截止仍为统一 15 Hz。
+控制变量对照。2026-10-04 的原实验采用 15 Hz，当前 4023 配置为 11 Hz。
 
 分段轨迹自身包含地面起飞，因此 `paper_trajectory_mission` 在确认 armed/offboard
 后直接开始它的 t=0，避免在地面零运动参考下额外等待。原轨迹源码快照、正式

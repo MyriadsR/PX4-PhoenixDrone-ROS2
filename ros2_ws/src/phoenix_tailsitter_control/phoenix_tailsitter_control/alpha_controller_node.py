@@ -11,6 +11,7 @@ from .alpha_aerodynamics import AlphaAerodynamics
 from .alpha_allocator import AlphaTheoryAllocator
 from .attitude_control import AttitudeINDIController, transport_reference_rates
 from .controller_node import TailsitterController
+from .config import TailsitterConfig
 from .debug import (
     pack_alpha_model_debug,
     pack_control_debug,
@@ -36,7 +37,7 @@ class AlphaTailsitterController(TailsitterController):
     """Parallel controller path implementing study.md section 11.11."""
 
     def __init__(self):
-        super().__init__()
+        super().__init__(TailsitterConfig())
         self.declare_parameter('use_measured_control_dt', True)
         self.use_measured_control_dt = bool(
             self.get_parameter('use_measured_control_dt').value)
@@ -108,9 +109,10 @@ class AlphaTailsitterController(TailsitterController):
             Float64MultiArray, '/phoenix_tailsitter/attitude_tracking_debug', 10)
         self.reference_debug_publisher = self.create_publisher(
             Float64MultiArray, '/phoenix_tailsitter/reference_debug', 10)
-        self.get_logger().warning(
-            'Full alpha-theory controller selected; aerodynamic IDENTIFY '
-            'defaults are provisional PhoenixDrone starting values.')
+        self.get_logger().info(
+            f'Alpha INDI, Tailsitter-control, mass={self.cfg.mass:g} kg, '
+            f'motor_max={self.cfg.motor_speed_max:g} rad/s, '
+            f'flap_limit={self.cfg.left_flap_limit:g} rad')
 
     def _reset_alpha_filters(self):
         self.alpha_motor_filter = None

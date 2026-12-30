@@ -2,7 +2,7 @@
 <package format="3">
   <name>phoenix_tailsitter_control</name>
   <version>0.1.0</version>
-  <description>Frame-safe low-speed INDI attitude control for PhoenixDrone.</description>
+  <description>Low-speed INDI and cascaded ADRC control for PhoenixDrone.</description>
   <maintainer email="dev@px4.io">PhoenixDrone port</maintainer>
   <license>BSD-3-Clause</license>
 

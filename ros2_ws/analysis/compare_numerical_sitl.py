@@ -43,8 +43,9 @@ def run_experiment(sim, profile, mode, out, sitl_duration):
     with_force_floor = mode in ("force_floor", "both_limits_force_floor")
     sys.path.insert(0, str(ROOT / "ros2_ws/src/phoenix_tailsitter_control"))
     from phoenix_tailsitter_control.position_control import apply_takeoff_force_floor
-    from phoenix_tailsitter_control.config import PhoenixHoverConfig
-    floor_config = PhoenixHoverConfig()
+    from phoenix_tailsitter_control.config import TailsitterConfig
+    floor_config = TailsitterConfig()
+    nominal = sim.TailsitterConfig()
 
     def pd(self, *args, **kwargs):
         value = pd_original(self, *args, **kwargs)
@@ -58,7 +59,8 @@ def run_experiment(sim, profile, mode, out, sitl_duration):
         if mode == "extra_moment_lpf":
             if extra_filter is None:
                 extra_filter = sim.SecondOrderButterworthFilter(
-                    15.0, 500.0, channels=3, filter_type="lowpass",
+                    nominal.indi_lpf_cutoff_hz, nominal.control_rate_hz,
+                    channels=3, filter_type="lowpass",
                     initial_value=model_moment)
             model_moment = extra_filter.update(model_moment)
         value = indi_original(self, alpha, alpha_measured, model_moment)
@@ -120,8 +122,11 @@ def run_experiment(sim, profile, mode, out, sitl_duration):
             "alpha_raw_above_sitl_limit_fraction": np.mean(np.abs(records["alpha_raw"]) > ALPHA_LIMIT, axis=0).tolist(),
             "moment_raw_max_abs_nm": np.max(np.abs(records["moment_raw"]), axis=0).tolist(),
             "moment_raw_above_sitl_limit_fraction": np.mean(np.abs(records["moment_raw"]) > MOMENT_LIMIT, axis=0).tolist(),
-            "motor_command_at_bound_fraction": np.mean((records["motor_command"] <= .001) | (records["motor_command"] >= 2499.999), axis=0).tolist(),
-            "flap_command_at_bound_fraction": np.mean(np.abs(records["flap_command"]) >= .999, axis=0).tolist(),
+            "motor_command_at_bound_fraction": np.mean(
+                (records["motor_command"] <= nominal.omega_min + .001)
+                | (records["motor_command"] >= nominal.omega_max - .001), axis=0).tolist(),
+            "flap_command_at_bound_fraction": np.mean(
+                np.abs(records["flap_command"]) >= nominal.delta_max - .001, axis=0).tolist(),
             "initial_speed_m_s": float(np.linalg.norm(data["velocity"][0])),
             "initial_body_rate_rad_s": data["angular_velocity"][0].tolist(),
             "initial_flap_deg": data["flap_deg"][0].tolist(),

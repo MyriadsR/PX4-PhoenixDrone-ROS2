@@ -16,6 +16,7 @@
 #include <array>
 #include <atomic>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace phoenix
@@ -56,6 +57,8 @@ private:
 
 	gz::sim::Model _model{gz::sim::kNullEntity};
 	gz::sim::Link _link{gz::sim::kNullEntity};
+	std::optional<gz::math::Vector3d> _aero_reference;
+	bool _exact_actuator_response{false};
 	std::array<gz::sim::Joint, 2> _motor_joints;
 	std::array<gz::sim::Joint, 2> _flap_joints;
 		gz::transport::Node _node;

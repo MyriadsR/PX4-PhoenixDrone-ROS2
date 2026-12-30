@@ -45,7 +45,9 @@ class AlphaTheoryAllocator:
         )
 
         thrust_max = cfg.motor_thrust_coefficient * cfg.motor_speed_max ** 2
-        total = float(np.clip(total_thrust, 0.0, 2.0 * thrust_max))
+        # Reserve differential authority at collective limits (source Eq. 38).
+        reserve = min(abs(differential_thrust), cfg.diff_thrust_max_fraction * thrust_max)
+        total = float(np.clip(total_thrust, reserve, 2.0 * thrust_max - reserve))
         differential_lower = max(-total, total - 2.0 * thrust_max)
         differential_upper = min(total, 2.0 * thrust_max - total)
         differential_thrust = float(np.clip(

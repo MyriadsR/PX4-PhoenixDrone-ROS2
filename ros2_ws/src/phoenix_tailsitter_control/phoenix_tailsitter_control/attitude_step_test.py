@@ -11,7 +11,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import Float64MultiArray
 
-from .config import PhoenixHoverConfig
+from .config import PhoenixHoverConfig, TailsitterConfig
 from .debug import (
     ACTUATOR_FEEDBACK_DEBUG_FIELDS,
     ALPHA_MODEL_DEBUG_FIELDS,
@@ -249,7 +249,11 @@ class AttitudeStepTest(Node):
             raise ValueError('hover_thrust_scale must be finite and in [0.8, 1.2]')
 
         self.axis_index = AXES[self.axis_name]
-        self.cfg = PhoenixHoverConfig()
+        # This probe also serves the unmodified 4022 PhoenixAero model.
+        airframe = self.declare_parameter('airframe', 'legacy').value
+        if airframe not in ('legacy', 'tailsitter'):
+            raise ValueError('airframe must be legacy or tailsitter')
+        self.cfg = TailsitterConfig() if airframe == 'tailsitter' else PhoenixHoverConfig()
         self.initial_q_ts = None
         self.latest_rates_ts = np.zeros(3)
         self.control_mode = None

@@ -22,7 +22,7 @@ from scipy.optimize import minimize_scalar
 
 from analyze_tracking_oscillations import read_extra
 from phoenix_tailsitter_control.actuator_feedback import parse_actuator_joint_state
-from phoenix_tailsitter_control.config import PhoenixHoverConfig
+from phoenix_tailsitter_control.config import PhoenixHoverConfig, TailsitterConfig
 
 
 def fit_response(t, state, cmd_time, cmd):
@@ -66,6 +66,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--case', type=Path, required=True)
     parser.add_argument('--output-dir', type=Path, required=True)
+    parser.add_argument('--airframe', choices=('tailsitter', 'legacy'), default='tailsitter',
+                        help='Use legacy to decode the 2500 rad/s scale of earlier recordings')
     args = parser.parse_args()
     out = args.output_dir
     out.mkdir(parents=True, exist_ok=True)
@@ -73,7 +75,7 @@ def main():
     epoch = float(extra['phase_start_epoch_s'])
     summary = json.loads((args.case / 'summary.json').read_text())
     duration = min(summary['tracking_duration_s'], summary['mission']['reference_duration_s'])
-    cfg = PhoenixHoverConfig()
+    cfg = TailsitterConfig() if args.airframe == 'tailsitter' else PhoenixHoverConfig()
     reader = rosbag2_py.SequentialReader()
     reader.open(rosbag2_py.StorageOptions(uri=str(args.case / 'bag'), storage_id='mcap'),
                 rosbag2_py.ConverterOptions('', ''))
@@ -107,7 +109,8 @@ def main():
     labels = ['motor_left', 'motor_right', 'flap_left', 'flap_right']
     metrics = {label: fit_response(time, joints[:, 2 + i], cmd_time, controls[:, i])
                for i, label in enumerate(labels)}
-    result = {'case': str(args.case.resolve()), 'joint_header_clock_used': bool(sim_clock),
+    result = {'case': str(args.case.resolve()), 'airframe': args.airframe,
+              'joint_header_clock_used': bool(sim_clock),
               'simulation_seconds_per_wall_second': float(slope), 'actuators': metrics,
               'interpretation': 'Effective SITL response, including timestamp alignment and transport. Single trajectory, no hardware calibration; bound-hitting fits are not conclusive.'}
     (out / 'actuator_fit.json').write_text(json.dumps(result, indent=2) + '\n')

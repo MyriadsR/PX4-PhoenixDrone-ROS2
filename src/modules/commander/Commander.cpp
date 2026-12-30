@@ -1936,6 +1936,14 @@ void Commander::run()
 			_failure_detector_status_pub.publish(fd_status);
 		}
 
+#ifdef CONFIG_ARCH_BOARD_PX4_SITL
+		// Supply a 10 Hz mode heartbeat in SITL while retaining immediate
+		// mode changes above and the normal cadence of the other status topics.
+		if (now >= _vehicle_control_mode.timestamp + 100_ms) {
+			updateControlMode();
+		}
+#endif
+
 		checkWorkerThread();
 
 		updateTunes();

@@ -18,7 +18,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from phoenix_tailsitter_control import reference_trajectories
-from phoenix_tailsitter_control.config import PhoenixHoverConfig
+from phoenix_tailsitter_control.config import PhoenixHoverConfig, TailsitterConfig
 from phoenix_tailsitter_control.flatness_control import FlatnessAttitudeController
 from phoenix_tailsitter_control.paper_trajectory_mission import make_reference
 
@@ -26,11 +26,12 @@ from phoenix_tailsitter_control.paper_trajectory_mission import make_reference
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path, required=True)
+    parser.add_argument('--airframe', choices=('tailsitter', 'legacy'), default='tailsitter')
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    cfg = PhoenixHoverConfig()
+    cfg = TailsitterConfig() if args.airframe == 'tailsitter' else PhoenixHoverConfig()
     flat = FlatnessAttitudeController(cfg)
-    result = {'interpretation': __doc__,
+    result = {'interpretation': __doc__, 'airframe': args.airframe,
               'reference_source_sha256': hashlib.sha256(
                   Path(reference_trajectories.__file__).read_bytes()).hexdigest(),
               'profiles': {}}

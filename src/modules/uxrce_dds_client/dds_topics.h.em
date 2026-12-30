@@ -17,6 +17,10 @@ import os
 }@
 
 #include <utilities.hpp>
+#if defined(CONFIG_ARCH_BOARD_PX4_SITL)
+#include <cstdlib>
+#include <cstring>
+#endif
 
 #include <uxr/client/client.h>
 #include <ucdr/microcdr.h>
@@ -30,7 +34,7 @@ import os
 #include <uORB/topics/@(include).h>
 @[end for]@
 
-#define UXRCE_DEFAULT_POLL_RATE 10
+static constexpr unsigned UXRCE_DEFAULT_INTERVAL_MS = 10;
 
 typedef bool (*UcdrSerializeMethod)(const void* data, ucdrBuffer& buf, int64_t time_offset);
 
@@ -66,6 +70,7 @@ struct SendSubscription {
 	uint32_t message_version;
 	uint32_t topic_size;
 	UcdrSerializeMethod ucdr_serialize_method;
+	unsigned interval_ms;
 };
 
 // Subscribers for messages to send
@@ -79,6 +84,7 @@ struct SendTopicsSubs {
 			  get_message_version<@(pub['simple_base_type'])_s>(),
 			  ucdr_topic_size_@(pub['simple_base_type'])(),
 			  &ucdr_serialize_@(pub['simple_base_type']),
+			  @(pub.get('interval_ms', 'UXRCE_DEFAULT_INTERVAL_MS')),
 			},
 @[    end for]@
 	};
@@ -98,7 +104,18 @@ bool SendTopicsSubs::init(uxrSession *session, uxrStreamId reliable_out_stream_i
 		if (fds[idx].events == 0) {
 			fds[idx].fd = orb_subscribe(send_subscriptions[idx].orb_meta);
 			fds[idx].events = POLLIN;
-			orb_set_interval(fds[idx].fd, UXRCE_DEFAULT_POLL_RATE);
+			unsigned interval = send_subscriptions[idx].interval_ms;
+#if defined(CONFIG_ARCH_BOARD_PX4_SITL)
+			// Opt in only for the high-rate SITL launch. Hardware, other models
+			// and the legacy comparison retain their configured topic intervals.
+			const char *fast = std::getenv("PX4_SITL_FAST_ATTITUDE");
+			const auto topic = send_subscriptions[idx].orb_meta;
+			if (fast && std::strcmp(fast, "1") == 0 &&
+			    (topic == ORB_ID(vehicle_angular_velocity) || topic == ORB_ID(vehicle_attitude))) {
+				interval = 2;
+			}
+#endif
+			orb_set_interval(fds[idx].fd, interval);
 		}
 
 		if (!create_data_writer(session, reliable_out_stream_id, participant_id, static_cast<ORB_ID>(send_subscriptions[idx].orb_meta->o_id), client_namespace, send_subscriptions[idx].topic,

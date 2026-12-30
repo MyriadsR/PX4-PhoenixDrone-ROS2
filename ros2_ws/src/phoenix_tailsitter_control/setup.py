@@ -20,12 +20,15 @@ setup(
     zip_safe=True,
     maintainer='PhoenixDrone port',
     maintainer_email='dev@px4.io',
-    description='Frame-safe low-speed INDI attitude control for PhoenixDrone.',
+    description='Low-speed INDI and cascaded ADRC control for PhoenixDrone.',
     license='BSD-3-Clause',
     entry_points={'console_scripts': [
         'tailsitter_controller = phoenix_tailsitter_control.controller_node:main',
         'alpha_tailsitter_controller = '
         'phoenix_tailsitter_control.alpha_controller_node:main',
+        'adrc_tailsitter_controller = '
+        'phoenix_tailsitter_control.adrc_controller_node:main',
+        'adrc_feedback_check = phoenix_tailsitter_control.adrc_feedback_check:main',
         'actuator_probe = phoenix_tailsitter_control.actuator_probe:main',
         'attitude_step_test = phoenix_tailsitter_control.attitude_step_test:main',
         'position_step_test = phoenix_tailsitter_control.position_step_test:main',

@@ -69,6 +69,11 @@ void TailsitterAlphaAero::Configure(const Entity &_entity,
 	// Without this, WorldLinearVelocity() returns nullopt and PreUpdate exits
 	// before applying the alpha-theory wrench.
 	_link.EnableVelocityChecks(_ecm, true);
+	if (_sdf->HasElement("aero_reference")) {
+		_aero_reference = _sdf->Get<math::Vector3d>("aero_reference");
+	}
+	_exact_actuator_response = _sdf->HasElement("exact_actuator_response")
+		&& _sdf->Get<bool>("exact_actuator_response");
 
 	_c_t = ReadDouble(_sdf, "c_T", _c_t);
 	_c_mu = ReadDouble(_sdf, "c_mu", _c_mu);
@@ -236,6 +241,14 @@ void TailsitterAlphaAero::PreUpdate(const UpdateInfo &_info,
 		return;
 	}
 
+	// Tailsitter-control uses an exact zero-order hold on first order
+	// actuator states. Older SDFs retain the original forward Euler step.
+	const auto response = [dt, this](double tau) {
+		const double step = dt / std::max(tau, 1e-4);
+		return _exact_actuator_response ? -std::expm1(-step) : std::min(1.0, step);
+	};
+	const double motor_gain = response(_motor_time_constant);
+	const double servo_gain = response(_servo_time_constant);
 	std::array<double, 2> motor_speed{};
 	const bool use_motor_commands = _motor_command_received.load(
 		std::memory_order_relaxed);
@@ -244,9 +257,7 @@ void TailsitterAlphaAero::PreUpdate(const UpdateInfo &_info,
 			const double target = std::clamp(
 				_motor_speed_commands[i].load(std::memory_order_relaxed),
 				0.0, _max_motor_speed);
-			const double alpha = std::min(
-				1.0, dt / std::max(_motor_time_constant, 1e-4));
-			_motor_speed_state[i] += alpha * (target - _motor_speed_state[i]);
+			_motor_speed_state[i] += motor_gain * (target - _motor_speed_state[i]);
 			motor_speed[i] = _motor_speed_state[i];
 		} else {
 			const auto velocity = _motor_joints[i].Velocity(_ecm);
@@ -258,12 +269,10 @@ void TailsitterAlphaAero::PreUpdate(const UpdateInfo &_info,
 		const double command = std::clamp(
 			_flap_commands[i].load(std::memory_order_relaxed),
 			-_flap_limit[i], _flap_limit[i]);
-		const double desired_rate = (command - _flap_state[i])
-			/ std::max(_servo_time_constant, 1e-4);
-		const double rate = std::clamp(
-			desired_rate, -_servo_rate_limit, _servo_rate_limit);
+		const double step = std::clamp(servo_gain * (command - _flap_state[i]),
+			-dt * _servo_rate_limit, dt * _servo_rate_limit);
 		_flap_state[i] = std::clamp(
-			_flap_state[i] + dt * rate, -_flap_limit[i], _flap_limit[i]);
+			_flap_state[i] + step, -_flap_limit[i], _flap_limit[i]);
 		const std::vector<double> position{_flap_state[i]};
 		auto reset = _ecm.Component<components::JointPositionReset>(
 			_flap_joints[i].Entity());
@@ -281,12 +290,11 @@ void TailsitterAlphaAero::PreUpdate(const UpdateInfo &_info,
 	if (!pose || !inertial_pose) {
 		return;
 	}
-	// Equations 5--14 define the translational velocity and wrench at the
-	// vehicle centre of mass.  The Phoenix base_link origin is 0.157 m away
-	// from its centre of mass, so using the link-origin overload here creates
-	// a large, artificial pitch moment from the small alpha-axis force.
-	const math::Vector3d com_offset_body_gz = pose->Rot().Inverse().RotateVector(
-		inertial_pose->Pos() - pose->Pos());
+	// Use the aircraft CG for both velocity and wrench. The residual base
+	// inertia excludes the independently modelled links, so its centroid
+	// can differ from the complete aircraft's CG. Legacy SDFs use the base CG.
+	const math::Vector3d com_offset_body_gz = _aero_reference.value_or(
+		pose->Rot().Inverse().RotateVector(inertial_pose->Pos() - pose->Pos()));
 	const auto velocity_world = _link.WorldLinearVelocity(
 		_ecm, com_offset_body_gz);
 	if (!velocity_world) {

@@ -58,6 +58,7 @@ if (gz-transport_FOUND)
     add_subdirectory(moving_platform_controller)
     add_subdirectory(phoenix_aero)
     add_subdirectory(tailsitter_alpha_aero)
+    add_subdirectory(phoenix_visuals)
 
     # Add an alias target for each plugin
     if (TARGET GstCameraSystem)
@@ -65,4 +66,5 @@ if (gz-transport_FOUND)
     else()
         add_custom_target(px4_gz_plugins ALL DEPENDS OpticalFlowSystem MovingPlatformController PhoenixAero TailsitterAlphaAero TemplatePlugin)
     endif()
+    add_dependencies(px4_gz_plugins PhoenixVisuals)
 endif()

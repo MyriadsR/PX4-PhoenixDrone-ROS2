@@ -26,15 +26,37 @@ param set CAL_GYRO0_XOFF 0
 param set CAL_GYRO0_YOFF 0
 param set CAL_GYRO0_ZOFF 0
 
-# Match direct alpha-controller normalization to the reference actuators.
-# Both the motor joints and TailsitterAlphaAero consume rad/s directly so the
-# joint feedback is the same state used to apply the aerodynamic wrench.
-param set SIM_GZ_EC_MAX1 2500
-param set SIM_GZ_EC_MAX2 2500
+# The comparison launch selects the pre-migration SDF and controller together.
+# Set both endpoints on every run, including after loading an older BSON file.
+if [ "${PX4_PHOENIX_LEGACY:-0}" = "1" ]; then
+	phoenix_max_speed=2500
+	phoenix_max_deg=57.2957795
+	param set CA_ROTOR0_PY 0.195
+	param set CA_ROTOR1_PY -0.195
+	param set CA_ROTOR0_KM -0.023
+	param set CA_ROTOR1_KM 0.023
+else
+	# Tailsitter-control b8958b9. Channel 0 drives the TS left propeller
+	# (negative PX4 Y). Moment ratio is c_mu / c_T with the PX4 sign.
+	phoenix_max_speed=1885
+	phoenix_max_deg=37.24225668
+	param set CA_ROTOR0_PY -0.173
+	param set CA_ROTOR1_PY 0.173
+	param set CA_ROTOR0_KM -0.012538679
+	param set CA_ROTOR1_KM 0.012538679
+fi
+param set SIM_GZ_EC_MIN1 0
+param set SIM_GZ_EC_MIN2 0
+param set SIM_GZ_EC_MAX1 "$phoenix_max_speed"
+param set SIM_GZ_EC_MAX2 "$phoenix_max_speed"
+# The bridge converts degrees to radians. Normalized servos have inverted sign.
+param set SIM_GZ_SV_MINA1 "$phoenix_max_deg"
+param set SIM_GZ_SV_MAXA1 "-$phoenix_max_deg"
+param set SIM_GZ_SV_MINA2 "$phoenix_max_deg"
+param set SIM_GZ_SV_MAXA2 "-$phoenix_max_deg"
 
-# GZMixingInterfaceServo publishes physical radians and the channel direction
-# is inverted.  +/-57.2958 deg maps normalized commands to +/-1 rad.
-param set SIM_GZ_SV_MINA1 57.2957795
-param set SIM_GZ_SV_MAXA1 -57.2957795
-param set SIM_GZ_SV_MINA2 57.2957795
-param set SIM_GZ_SV_MAXA2 -57.2957795
+# Feed the 400 Hz ADRC timer from the 500 Hz simulation sensor clock.
+if [ "${PX4_SITL_FAST_ATTITUDE:-0}" = "1" ]; then
+	param set IMU_INTEG_RATE 500
+	param set IMU_GYRO_RATEMAX 500
+fi

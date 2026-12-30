@@ -47,9 +47,9 @@ from .qos import PX4_INPUT_QOS, PX4_OUTPUT_QOS
 
 
 class TailsitterController(Node):
-    def __init__(self):
+    def __init__(self, config=None):
         super().__init__('phoenix_tailsitter_controller')
-        self.cfg = PhoenixHoverConfig()
+        self.cfg = PhoenixHoverConfig() if config is None else config
         self.controller = AttitudeINDIController(self.cfg)
         self.allocator = PhoenixHoverAllocator(self.cfg)
         self.position_controller = PositionController(self.cfg)
@@ -421,8 +421,14 @@ class TailsitterController(Node):
             )
             alpha = 1.0 - math.exp(-dt / tau)
             self.motor_speed_prediction[index] += alpha * (target - current)
-        # PhoenixAero resets the joint directly to the bridge command.
-        self.flap_angle_prediction = self.flap_target.copy()
+        if self.cfg.model_servo_response:
+            gain = -math.expm1(-dt / self.cfg.servo_time_constant)
+            step = gain * (self.flap_target - self.flap_angle_prediction)
+            travel = dt * self.cfg.servo_rate_limit_rad_s
+            self.flap_angle_prediction += np.clip(step, -travel, travel)
+        else:
+            # Original PhoenixAero resets the joint directly to the bridge command.
+            self.flap_angle_prediction = self.flap_target.copy()
 
         self.actuator_feedback_active = (
             self.actuator_feedback_mode != 'estimate'

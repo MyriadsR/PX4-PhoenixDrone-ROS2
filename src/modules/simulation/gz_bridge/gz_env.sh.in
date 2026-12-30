@@ -19,3 +19,9 @@ export PX4_GZ_SERVER_CONFIG=@PX4_SOURCE_DIR@/src/modules/simulation/gz_bridge/se
 export GZ_SIM_RESOURCE_PATH=$GZ_SIM_RESOURCE_PATH:$PX4_GZ_MODELS:$PX4_GZ_WORLDS
 export GZ_SIM_SYSTEM_PLUGIN_PATH=$GZ_SIM_SYSTEM_PLUGIN_PATH:$PX4_GZ_PLUGINS
 export GZ_SIM_SERVER_CONFIG_PATH=$PX4_GZ_SERVER_CONFIG
+
+# The 4023 model has a private stars_ts world with its calibrated gravity.
+# Preserve other models, named worlds and the legacy comparison path.
+if [ "$PX4_SIM_MODEL" = gz_phoenixdrone_alpha ] && [ "$PX4_GZ_WORLD" = stars_ts ] && [ "$PX4_PHOENIX_LEGACY" != 1 ]; then
+	export PX4_GZ_WORLDS="$PX4_GZ_MODELS/phoenixdrone_alpha/worlds"
+fi
